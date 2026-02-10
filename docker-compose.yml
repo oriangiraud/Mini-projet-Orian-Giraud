@@ -5,29 +5,48 @@ services:
     environment:
       MYSQL_ROOT_PASSWORD: root
       MYSQL_DATABASE: gametracker
+    # ❗ Optionnel : commente cette ligne si un MySQL tourne déjà en local sur 3306
     ports:
       - "3306:3306"
     volumes:
       - db_data:/var/lib/mysql
     healthcheck:
-      test: ["CMD", "mysqladmin", "ping", "-h", "localhost"]
+      # Utilise le mot de passe root et localhost (intra-conteneur)
+      test: ["CMD-SHELL", "mysqladmin ping -h localhost -proot || exit 1"]
       interval: 5s
       timeout: 5s
-      retries: 10
+      retries: 30   # un peu plus large pour les 1ers démarrages
 
   app:
     build: .
     container_name: gametracker-app
+
+    # ✅ Donne à "app" les variables attendues par ton code + script (MYSQL_*)
+    environment:
+      MYSQL_HOST: db
+      MYSQL_PORT: 3306
+      MYSQL_USER: root
+      MYSQL_PASSWORD: root
+      MYSQL_DB: gametracker
+
+      # (Optionnel) Tu peux conserver les DB_* si tu y tiens,
+      # mais ce n'est plus nécessaire si tout ton code lit les MYSQL_*
+      DB_HOST: db
+      DB_PORT: 3306
+      DB_USER: root
+      DB_PASSWORD: root
+
     depends_on:
       db:
         condition: service_healthy
+
     volumes:
       - ./src:/app/src
       - ./scripts:/app/scripts
       - ./data:/app/data
       - ./output:/app/output
+    working_dir: /app
     tty: true
 
 volumes:
   db_data:
-

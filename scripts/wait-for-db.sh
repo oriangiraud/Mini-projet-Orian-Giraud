@@ -1,18 +1,30 @@
 #!/bin/bash
+set -euo pipefail
 
-MAX_RETRIES=30
-COUNTER=0
+HOST=${MYSQL_HOST:-"db"}
+PORT=${MYSQL_PORT:-"3306"}
+USER=${MYSQL_USER:-"root"}
+PASSWORD=${MYSQL_PASSWORD:-"root"}
 
-echo "⏳ Attente de la base de données..."
+MAX_TRIES=30
+WAIT_SECONDS=2
 
-while ! mysqladmin ping -h"$MYSQL_HOST" --silent; do
-    COUNTER=$((COUNTER+1))
-    if [ $COUNTER -gt $MAX_RETRIES ]; then
-        echo "❌ La base de données n'a pas répondu après $MAX_RETRIES tentatives."
-        exit 1
+echo "Attente de la base de données sur $HOST:$PORT..."
+
+counter=1
+while [ $counter -le $MAX_TRIES ]; do
+    if mysql --ssl-mode=DISABLED \
+        -h "$HOST" -P "$PORT" \
+        -u "$USER" -p"$PASSWORD" \
+        -e "SELECT 1;" >/dev/null 2>&1; then
+        echo "Base de données prête !"
+        exit 0
     fi
-    echo "Tentative $COUNTER / $MAX_RETRIES..."
-    sleep 2
+
+    echo "Tentative $counter/$MAX_TRIES - Attente..."
+    sleep "$WAIT_SECONDS"
+    counter=$((counter+1))
 done
 
-echo "✅ Base de données disponible !"
+echo "Erreur: La base de données n'est pas disponible"
+exit 1
